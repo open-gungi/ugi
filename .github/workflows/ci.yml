@@ -9,63 +9,62 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels the runs of the older one.
 concurrency:
-  group: ci-${{ github.ref }}
-  # Every state of the main branch is tested to the end.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
-  # The oldest Python and Node that the tools are meant for, without nix.
-  tools:
+  # What a contributor would type, without nix, with the oldest Python and Node that will do.
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-15, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    env:
-      PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.11'
+          python-version: "3.11"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
-      - run: python -m pip install --requirement tools/requirements.txt
-      - name: The text, the schemas, the examples and the cases agree
-        run: python tools/check.py
-      - name: The shared tests find every planted fault
-        run: python tools/check_client_tests.py
-      - name: What copies the protocol into a library works
-        run: python tools/test_copy_spec.py
-      - name: The types are up to date
-        run: python tools/make_types.py --check
-      - name: The shared tests are up to date
-        run: python tools/make_client_tests.py --check
-      - name: The cases are up to date
-        run: node tools/make_cases.mjs --check
+          node-version: "22"
+      - run: pip install -r tools/requirements.txt
+      - run: python tools/check.py
+      - run: python tools/check_client_tests.py
+      - run: python tools/test_copy_spec.py
+      - run: python tools/make_types.py --check
+      - run: python tools/make_client_tests.py --check
+      - run: node tools/make_cases.mjs --check
 
   nix:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    name: nix (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
-      - run: nix flake check --print-build-logs
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - run: nix flake check --keep-going --print-build-logs
 
+  # Looks for keys and passwords in every commit, with the gitleaks of flake.lock.
   secrets:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-          fetch-depth: 0 # the whole history
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
-      - run: nix shell --inputs-from . nixpkgs#gitleaks --command gitleaks git --redact --verbose .
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - run: nix run --inputs-from . nixpkgs#gitleaks -- git --redact --verbose .
