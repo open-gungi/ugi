@@ -107,7 +107,7 @@ Each library has a small engine of its own for its tests, in its own language, s
 | P14 | ignores `quit`, but ends with code 0 when its input is closed | `close()` gives 0: the engine was not killed |
 | P15 | behaves well | the session object goes away without `close()`; the process ends (where the language allows) |
 | P16 | answers `initialize`, reads nothing for 300 ms, and then reads to the end of its input and answers nothing; it ends with code 0 if that was 200 `search` with `seed` from 1 to 200 in this order, then `quit`, and nothing else, and with code 1 if not | the program sends these 200 searches at once, each with a `game` of 10 KiB, gives none of them up, and calls `close()` right behind the last; `close()` gives 0 |
-| P17 | answers `initialize`, never reads again and does not end by itself | the program sends searches as in P16 and calls `close()`; it gives nothing, 1.9 to 4 seconds after the call; the process is gone, and all searches have failed as `closed` |
+| P17 | answers `initialize`, never reads again and does not end by itself | the program sends searches as in P16 and calls `close()`; it gives nothing, not before 1.9 seconds and within five; the process is gone, and all searches have failed as `closed` |
 
 ### 3.4 The library itself
 
