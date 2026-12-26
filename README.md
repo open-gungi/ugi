@@ -43,7 +43,7 @@ Every message that the engine sends has to fit `EngineMessage` in `ugi.schema.js
 
 ## Testing a client
 
-`client/scenarios.json` has conversations. Each is a list of steps: what the program calls, what the engine then reads, what it answers, and how the calls end. A test plays the engine over streams in memory, and does what the steps say; section 3.1 of `client/client.md` explains each kind. `client/vectors.json` has values to read, to refuse and to write. Sections 3.3 and 3.4 have what cannot be written as data: the tests with a real program, P1 to P16, and what a library checks about itself.
+`client/scenarios.json` has conversations. Each is a list of steps: what the program calls, what the engine then reads, what it answers, and how the calls end. A test plays the engine over streams in memory, and does what the steps say; section 3.1 of `client/client.md` explains each kind. `client/vectors.json` has values to read, to refuse and to write. Sections 3.3 and 3.4 have what cannot be written as data: the tests with a real program, P1 to P17, and what a library checks about itself.
 
 A library keeps a copy of the shared files in its folder `spec/`, so that its tests need nothing else. From here:
 
