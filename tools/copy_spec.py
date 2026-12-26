@@ -36,8 +36,9 @@ SOURCE = """\
 version: {version}
 sha256: {content}
 
-This folder is a copy from the repository of the Universal Gungi Interface (UGI). Do not change
-anything here: change it there, and copy it again with tools/copy_spec.py of that repository.
+This folder is a copy from the repository of the Universal Gungi Interface (UGI),
+https://github.com/open-gungi/ugi. Do not change anything here: change it there, and copy it again
+with tools/copy_spec.py of that repository.
 """
 
 

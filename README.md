@@ -14,7 +14,7 @@ The program with the board is the *client*: a website, an app, a match runner. I
 ## Who it is for
 
 - **You write an engine.** Read [ugi.md](ugi.md). It needs no library: an engine reads lines and writes lines. The [cases](#testing-an-engine) tell you whether you play by the same rules as others.
-- **You write a program that uses engines.** Take a client library if there is one for your language: there are four, for TypeScript, Python, Rust and C++, each in a repository of its own. They start an engine, ask it and stop it.
+- **You write a program that uses engines.** Take a client library if there is one for your language: there are four, for [TypeScript](https://github.com/open-gungi/ugi-ts), [Python](https://github.com/open-gungi/ugi-py), [Rust](https://github.com/open-gungi/ugi-rs) and [C++](https://github.com/open-gungi/ugi-cpp). They start an engine, ask it and stop it.
 - **You write such a library.** Read [client/client.md](client/client.md) too. It says what all of them do alike, and has [tests](#testing-a-client) that you can use as they are.
 
 ## What is here
@@ -43,7 +43,7 @@ Every message that the engine sends has to fit `EngineMessage` in `ugi.schema.js
 
 ## Testing a client
 
-`client/scenarios.json` has conversations. Each is a list of steps: what the program calls, what the engine then reads, what it answers, and how the calls end. A test plays the engine over streams in memory, and does what the steps say; section 3.1 of `client/client.md` explains each kind. `client/vectors.json` has values to read, to refuse and to write. Sections 3.3 and 3.4 have what cannot be written as data: the tests with a real program, P1 to P17, and what a library checks about itself.
+`client/scenarios.json` has conversations. Each is a list of steps: what the program calls, what the engine then reads, what it answers, and how the calls end. A test plays the engine over streams in memory, and does what the steps say; section 3.1 of `client/client.md` explains each kind. `client/vectors.json` has values to read, to refuse and to write. Sections 3.3 and 3.4 have what cannot be written as data: the tests with a real program, P1 to P20, and what a library checks about itself.
 
 A library keeps a copy of the shared files in its folder `spec/`, so that its tests need nothing else. From here:
 
@@ -62,7 +62,7 @@ Rulesets have versions too, for example `ligungi-0.26`. What such a name means n
 
 ## Proposing a change
 
-Open an issue first, and say what goes wrong today: which two programs would misunderstand each other, or what cannot be said. Appendix C of `ugi.md` has the questions that are open already.
+Open an [issue](https://github.com/open-gungi/ugi/issues) first, and say what goes wrong today: which two programs would misunderstand each other, or what cannot be said. Appendix C of `ugi.md` has the questions that are open already.
 
 A change comes as one pull request with everything that belongs to it:
 
