@@ -56,7 +56,7 @@ The copy has two more files. `spec/SOURCE` has the version and the hash of the c
 
 The version is 0.1, and the client and the engine agree on one in their first messages. While it is a draft, any later 0.x may break it. From 1.0 on, a change of the second number only adds things, and only a change of the first may break them.
 
-As long as 0.1 is a draft, its text can change without a new number. The date at the top of `ugi.md` and the hash in `spec/SOURCE` tell two states of it apart, and [CHANGELOG.md](CHANGELOG.md) says what has changed.
+As long as 0.1 is a draft, it can change without a new number. Then the date at the top of `ugi.md` moves, with every change of the text, the schemas, the cases or the shared tests. The hash in `spec/SOURCE` tells apart what has the same date, and [CHANGELOG.md](CHANGELOG.md) says what has changed.
 
 Rulesets have versions too, for example `ligungi-0.26`. What such a name means never changes; other rules get another name.
 
@@ -67,6 +67,7 @@ Open an issue first, and say what goes wrong today: which two programs would mis
 A change comes as one pull request with everything that belongs to it:
 
 - the text, and the schema if a message changes;
+- the date of the day at the top of `ugi.md`, also if only the schemas, the cases or the shared tests change;
 - an example or a test that would have failed before: a case for a rule of the game, a scenario or a vector for a client;
 - for a new ruleset its name with a version, its settings, where its rules can be read, and cases that two rules engines have answered which share no code;
 - a line in the changelog.
@@ -96,4 +97,4 @@ With `--check`, those that make files only say whether the files are up to date.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, for the protocol, its schemas, cases and tests as well as for the tools: see [LICENSE](LICENSE).

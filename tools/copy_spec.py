@@ -55,15 +55,19 @@ def read_sums(data):
     return {name: sum_ for sum_, name in lines}
 
 
+def version(files):
+    """The version and the date, as ugi.md has them at its top."""
+    return re.search(r"^\*\*Version (.+?)\.\*\*", files["ugi.md"].decode(), re.MULTILINE)[1]
+
+
 def copy_of(root):
     """All files of a copy of this repository, as bytes by name."""
     files = {name: (root / name).read_bytes() for name in SHARED}
     for name, data in files.items():
         if b"\r" in data:
             sys.exit(f"{root / name} has not the ends of lines that it has in the repository")
-    version = re.search(r"^\*\*Version (.+?)\.\*\*", files["ugi.md"].decode(), re.MULTILINE)[1]
     content = sha256(write_sums({name: sha256(data) for name, data in files.items()}).encode())
-    files["SOURCE"] = SOURCE.format(version=version, content=content).encode()
+    files["SOURCE"] = SOURCE.format(version=version(files), content=content).encode()
     sums = {name: sha256(data) for name, data in files.items()}
     return {**files, "SHA256SUMS": write_sums(sums).encode()}
 
@@ -98,7 +102,10 @@ def check(library, root=ROOT):
     names = [
         name for name in sorted(here.keys() | there.keys()) if here.get(name) != there.get(name)
     ]
-    return [f"the copy is whole, but not that of today: {', '.join(names)}"]
+    wrong = [f"the copy is whole, but not that of today: {', '.join(names)}"]
+    if "ugi.md" in there and version(here) == version(there):
+        wrong.append("ugi.md has the same date in both, which should move with every change")
+    return wrong
 
 
 def copy(library, root=ROOT):

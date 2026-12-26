@@ -1,6 +1,7 @@
 """Tests copy_spec.py.    python tools/test_copy_spec.py"""
 
 import pathlib
+import re
 import shutil
 import tempfile
 import unittest
@@ -61,9 +62,17 @@ class CopyTest(unittest.TestCase):
         self.assertEqual(copy_spec.damage(copy_spec.files_in(self.spec)), [])
         changed = ["SHA256SUMS", "SOURCE", "client/client.md"]
         old = f"the copy is whole, but not that of today: {', '.join(changed)}"
-        self.assertEqual(copy_spec.check(self.library, self.root), [old])
+        wrong = copy_spec.check(self.library, self.root)
+        self.assertEqual(wrong[0], old)
+        self.assertRegex(wrong[1], "the same date")
         self.assertEqual(copy_spec.copy(self.library, self.root), changed)
         self.assertEqual(copy_spec.check(self.library, self.root), [])
+
+    def test_an_old_copy_with_another_date(self):
+        text = (self.root / "ugi.md").read_text(encoding="utf-8")
+        text = re.sub(r"draft of [\d-]+", "draft of 2100-01-01", text, count=1)
+        (self.root / "ugi.md").write_text(text, encoding="utf-8", newline="\n")
+        self.assertEqual(len(copy_spec.check(self.library, self.root)), 1)
 
     def test_files_that_go(self):
         """What came from here and is no longer shared goes; what did not come from here stays."""
