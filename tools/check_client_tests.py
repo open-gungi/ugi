@@ -11,6 +11,7 @@ step waits for it. But it shows how little there is to it.
 
 import functools
 import json
+import math
 import pathlib
 import re
 import sys
@@ -100,6 +101,20 @@ FAULTS = [
     "quit-overtakes",
     "close-forgets-what-waits",
     "closes-before-all-is-sent",
+    "looks-at-params-first",
+    "looks-at-length-first",
+    "sends-large-integers",
+    "drops-what-was-not-wanted",
+    "no-minus-zero",
+    "looks-at-any-winner",
+    "looks-at-any-status",
+    "fears-escapes",
+    "few-levels",
+    "skips-blanks",
+    "ends-at-nul",
+    "takes-a-byte-order-mark",
+    "takes-half-a-letter",
+    "takes-any-number",
 ]
 
 
@@ -161,14 +176,21 @@ class Client:
 
     def request(self, method, params=None, limit=None):
         call = Call(method)
-        if self.ended and not self.fault("later-calls-hang"):
-            call.end("fails", self.ended)
-            return call
         message = {"jsonrpc": "2.0", "id": 1, "method": method, **given(params=params)}
-        name = method[0].upper() + method[1:] + "Request"
-        if not fits(name, message) and not self.fault("sends-anything"):
+        wrong = not self.may_be_sent(message)
+        if self.ended and not self.fault("later-calls-hang"):
+            long = len(json.dumps(params)) > MIB
+            if wrong and self.fault("looks-at-params-first"):
+                call.end("fails", "invalid")
+            elif long and self.fault("looks-at-length-first"):
+                call.end("fails", "tooLong")
+            else:
+                call.end("fails", self.ended)
+            return call
+        if wrong:
             call.end("fails", "invalid")
             return call
+        call.params = params or {}
         self.number += 1
         call.id = message["id"] = 1 if self.fault("same-ids") and method == "ping" else self.number
         if self.fault("null-for-absent") and method == "search":
@@ -193,6 +215,16 @@ class Client:
         if limit is not None:
             self.timers.append((limit, call))
         return call
+
+    def may_be_sent(self, message):
+        method = message["method"]
+        if self.fault("sends-anything"):
+            return True
+        if method == "setOptions" and not self.fault("sends-large-integers"):
+            for value in message["params"]["options"].values():
+                if type(value) is int and abs(value) >= 2**53:
+                    return False
+        return fits(method[0].upper() + method[1:] + "Request", message)
 
     # ---- the session
 
@@ -262,6 +294,12 @@ class Client:
         """Deal with one line."""
         if self.fault("cr-is-no-json") and line.endswith(b"\r"):
             return self.over("broken")
+        if self.fault("skips-blanks") and not line.strip():
+            return None
+        if self.fault("ends-at-nul"):
+            line = line.partition(b"\0")[0]
+        if self.fault("takes-a-byte-order-mark"):
+            line = line.removeprefix("\ufeff".encode())
         try:
             message = self.parsed(line)
         except (ValueError, RecursionError):
@@ -279,8 +317,23 @@ class Client:
             if not self.fault("nan"):
                 raise ValueError(name)
 
+        def number(text):
+            if self.fault("no-minus-zero") and text == "-0":
+                raise ValueError(text)
+            if math.isinf(float(text)) and not self.fault("takes-any-number"):
+                raise ValueError(text)
+            return int(text) if text.lstrip("-").isdigit() else float(text)
+
         text = line.decode("utf-8", "replace" if self.fault("any-bytes") else "strict")
-        return json.loads(text, parse_constant=constant)
+        message = json.loads(text, parse_constant=constant, parse_int=number, parse_float=number)
+        if re.search(r"\\u[dD][89a-fA-F]", text):
+            if self.fault("fears-escapes"):
+                raise ValueError("half of a surrogate pair")
+            if not self.fault("takes-half-a-letter"):
+                json.dumps(message, ensure_ascii=False).encode()  # fails at half of a pair
+        if self.fault("few-levels") and levels(message) > 64:
+            raise ValueError("too deep")
+        return message
 
     def notification(self, message):
         if message["method"] != "progress":
@@ -296,6 +349,8 @@ class Client:
             params = {k: v for k, v in params.items() if k != "lines"}
         stopping = any(call.method == "stop" for call in self.open.values())
         if search.late and not self.fault("late-progress"):
+            return True
+        if search.params.get("progress") is False and self.fault("drops-what-was-not-wanted"):
             return True
         if not (stopping and self.fault("no-progress-after-stop")):
             search.progress.append(params)
@@ -335,6 +390,9 @@ class Client:
             return False
         if self.fault("errors-end-all"):
             return False
+        status = error["data"].get("status", {})
+        if self.fault("looks-at-any-status") and not isinstance(status, dict):
+            return False
         value = {"kind": error["data"]["kind"], "code": error["code"]}
         if not self.fault("no-message"):
             value["message"] = error.get("message")
@@ -360,11 +418,21 @@ class Client:
                 return False
             if self.fault("strict-info") and any(o["type"] == "button" for o in value["options"]):
                 return False
+        winner = value.get("status", {}).get("winner")
+        if self.fault("looks-at-any-winner") and winner not in (None, "white", "black"):
+            return False
         if self.fault("loses-scores") and call.method == "search":
             text = json.dumps(value).replace('"cp"', '"x-cp"').replace('"mate"', '"x-mate"')
             value = json.loads(text)
         call.end("result", value)
         return True
+
+
+def levels(value):
+    if not isinstance(value, (dict, list)):
+        return 0
+    inner = value.values() if isinstance(value, dict) else value
+    return 1 + max(map(levels, inner), default=0)
 
 
 def given(**fields):
@@ -453,6 +521,8 @@ class Play:
             if set(value) == {"$repeat"}:
                 text, times = value["$repeat"]
                 return text * times
+            if set(value) == {"$number"}:
+                return f"$number {value['$number']}"  # see `line`
             return {k: self.filled(v) for k, v in value.items()}
         if isinstance(value, list):
             return [self.filled(v) for v in value]
@@ -512,7 +582,8 @@ class Play:
     # ---- what the engine writes
 
     def line(self, message, end="\n"):
-        return (json.dumps(self.filled(message), ensure_ascii=False) + end).encode()
+        text = json.dumps(self.filled(message), ensure_ascii=False)
+        return (re.sub(r'"\$number ([^"]*)"', r"\1", text) + end).encode()
 
     def on_write(self, step):
         data = self.line(step["write"], step.get("end", "\n"))

@@ -141,8 +141,8 @@ setups = {
 S = []
 
 
-def scenario(id, rules, about, *steps):
-    S.append({"id": id, "about": about, "rules": rules, "steps": list(steps)})
+def scenario(id, rules, about, *steps, **more):
+    S.append({"id": id, "about": about, "rules": rules, **more, "steps": list(steps)})
 
 
 def broken(id, about, *steps, setup=READY):
@@ -209,7 +209,20 @@ scenario(
     fails("open", "broken"),
     INPUT,
 )
-later = {
+scenario(
+    "handshake-number-too-large",
+    [9],
+    "A number that no double can hold, in a field that the schema knows.",
+    call("open", "open"),
+    read("initialize", "init", FIRST),
+    res(
+        "init",
+        {**INFO, "options": [{"name": "x", "type": "number", "default": {"$number": "1e999"}}]},
+    ),
+    fails("open", "broken"),
+    INPUT,
+)
+later_engine = {
     **INFO,
     "rules": [{"format": "later", "ruleset": "later-1.0"}, LIG],
     "limits": ["timeMs", "later"],
@@ -223,7 +236,7 @@ scenario(
     "Entries and fields from a later version do no harm.",
     call("open", "open"),
     read("initialize", "init", FIRST),
-    res("init", later),
+    res("init", later_engine),
     {"result": "open", "is": {"version": "0.1", "engine": INFO["engine"]}},
     call("ping", "p"),
     read("ping", "p"),
@@ -311,6 +324,20 @@ scenario(
     is_("s", {"move": "done"}),
 )
 opts = {"options": {"a": 4, "b": 0.5, "c": True, "d": "", "e": -1}}
+scenario(
+    "option-too-large",
+    [3],
+    "The integer 2^53 is more than every language can hold, so it is not sent.",
+    READY,
+    call("setOptions", "o", {"options": {"a": 2**53}}),
+    fails("o", "invalid"),
+    SILENT,
+    call("ping", "p"),
+    read("ping", "p"),
+    res("p", {}),
+    is_("p", {}),
+    needs="integers",
+)
 scenario(
     "options",
     [3, 4],
@@ -559,6 +586,93 @@ scenario(
     {"progress": "s", "last": 1},
 )
 
+scenario(
+    "progress-in-spite",
+    [5],
+    "The program wanted no progress. What comes is passed on all the same.",
+    READY,
+    call("search", "s", {**ARGS, "progress": False}),
+    read("search", "s", {**ARGS, "progress": False}),
+    prog("s", 1),
+    res("s", MOVE),
+    is_("s", MOVE),
+    {"progress": "s", "nodes": [1]},
+)
+scenario(
+    "minus-zero",
+    [9],
+    "-0 is an integer.",
+    SEARCHING,
+    note("progress", {"search": "$s", "stats": {"nodes": {"$number": "-0"}}}),
+    prog("s", 1),
+    res("s", MOVE),
+    is_("s", MOVE),
+    {"progress": "s", "last": 1},
+)
+scenario(
+    "winner-of-no-end",
+    [8],
+    "A winner means nothing while the game goes on, so nobody looks at it.",
+    READY,
+    call("legalMoves", "l", L(2)),
+    read("legalMoves", "l", L(2)),
+    res("l", {**legal(1), "status": {"over": False, "winner": 5}}),
+    is_("l", legal(1)),
+)
+scenario(
+    "status-of-another-error",
+    [8],
+    "A status belongs to gameOver, so in another error nobody looks at it, and the session goes on.",
+    SEARCHING,
+    err("s", -32602, "invalidParams", field="limits", status="timeMs"),
+    call("ping", "p"),
+    read("ping", "p"),
+    res("p", {}),
+    is_("p", {}),
+)
+
+
+def later(params):
+    """A notification that would be ignored, as a text."""
+    return f'{{"jsonrpc":"2.0","method":"later","params":{params}}}'
+
+
+def goes_on(id, rules, about, *steps):
+    ping = (call("ping", "p"), read("ping", "p"), res("p", {}), is_("p", {}))
+    scenario(id, rules, about, READY, *steps, *ping)
+
+
+goes_on(
+    "letters-as-escapes",
+    [9],
+    "Both halves of a surrogate pair make a letter, and behind two backslashes there is none at all.",
+    {"writeText": later(r'["\ud83d\ude00", "\\ud800"]') + "\n"},
+)
+goes_on(
+    "hundred-levels",
+    [10],
+    "The message itself is the first of 100 levels.",
+    {"writeText": later("").removesuffix("}")},
+    {"writeText": {"$repeat": ["[", 99]}},
+    {"writeText": {"$repeat": ["]", 99]}},
+    {"writeText": "}\n"},
+)
+broken("blanks", "A line of blanks is not empty.", {"writeText": "  \n"})
+broken(
+    "nul",
+    "A NUL behind a message that would be ignored, and then something else.",
+    {"writeText": later("{}") + "\0junk\n"},
+)
+broken(
+    "byte-order-mark",
+    "A byte order mark before a message that would be ignored.",
+    {"writeText": "\ufeff" + later("{}") + "\n"},
+)
+broken(
+    "half-a-letter",
+    "Half of a surrogate pair in a message that would be ignored.",
+    {"writeText": later(r'["\ud800"]') + "\n"},
+)
 broken("no-json", "A line for people.", {"writeText": "thinking...\n"})
 broken(
     "no-utf8",
@@ -762,6 +876,21 @@ scenario(
     {"engineEnds": True},
     is_("c", {}),
 )
+scenario(
+    "calls-after-the-end",
+    [3, 4],
+    "The end of the session comes first, also if the params do not fit or are too long.",
+    READY,
+    call("close", "c"),
+    read("quit"),
+    INPUT,
+    {"engineEnds": True},
+    is_("c", {}),
+    call("search", "s", {**ARGS, "limits": {}}),
+    fails("s", "closed"),
+    call("setOptions", "o", {"options": {"book": {"$repeat": ["a", MIB]}}}),
+    fails("o", "closed"),
+)
 long = {**ARGS, "game": {"$repeat": ["a", 1000000]}}
 scenario(
     "close-while-the-engine-does-not-read",
@@ -910,7 +1039,7 @@ good = {
             **INFO,
             "engine": {"name": "n", "version": "v", "author": "a", "url": "https://example.org"},
         },
-        later,
+        later_engine,
         {k: v for k, v in INFO.items() if k != "customRules"},
     ],
     "Progress": [
