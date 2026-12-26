@@ -97,6 +97,9 @@ FAULTS = [
     "loses-scores",
     "sends-anything",
     "always-quits",
+    "quit-overtakes",
+    "close-forgets-what-waits",
+    "closes-before-all-is-sent",
 ]
 
 
@@ -149,7 +152,9 @@ class Client:
     def close(self):
         call = Call("close")
         if not self.ended:
-            self.waiting.append(QUIT)
+            if self.fault("close-forgets-what-waits"):
+                self.waiting.clear()
+            self.waiting.insert(0 if self.fault("quit-overtakes") else len(self.waiting), QUIT)
             self.over("closed")
         call.end("result", {})
         return call
@@ -195,7 +200,7 @@ class Client:
         """Write what waits, as far as the engine takes it."""
         while self.waiting and self.engine.reads:
             self.engine.take(self.waiting.pop(0))
-        if self.closing and not self.waiting:
+        if self.closing and (not self.waiting or self.fault("closes-before-all-is-sent")):
             self.engine.input_closed = True
 
     def over(self, why):
@@ -490,6 +495,13 @@ class Play:
         if "as" in step:
             need(got["id"] not in self.ids.values(), "an id twice")
             self.ids[step["as"]] = got["id"]
+
+    def on_engineStopsReading(self, _):
+        self.engine.reads = False
+
+    def on_engineReadsOn(self, _):
+        self.engine.reads = True
+        self.client.write()
 
     def on_silent(self, _):
         need(not self.engine.arrived, f"sent {short(self.engine.arrived[:1])}")

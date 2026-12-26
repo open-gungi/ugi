@@ -762,6 +762,27 @@ scenario(
     {"engineEnds": True},
     is_("c", {}),
 )
+long = {**ARGS, "game": {"$repeat": ["a", 1000000]}}
+scenario(
+    "close-while-the-engine-does-not-read",
+    [2, 12],
+    "What waits to be written when close() is called is sent before quit, and none of it is lost.",
+    READY,
+    {"engineStopsReading": True},
+    call("search", "s", long),
+    call("search", "t", ARGS),
+    call("close", "c"),
+    SILENT,
+    {"engineReadsOn": True},
+    read("search", "s", long),
+    read("search", "t", ARGS),
+    read("quit"),
+    INPUT,
+    fails("s", "closed"),
+    fails("t", "closed"),
+    {"engineEnds": True},
+    is_("c", {}),
+)
 scenario(
     "close-before-the-answer",
     [1, 12],

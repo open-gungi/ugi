@@ -63,12 +63,14 @@ Each has a number, and each scenario names those it tests.
 | `{"progress": name, "nodes": [...]}` | The progress that the program has taken for that search has, or has in time, exactly these `stats.nodes`, in this order; messages without `stats` do not count. With `"last": n` only: the newest is n, and the order is rising. The test takes progress all the time, from the call on. |
 | `{"open": name}` | The call has not ended. The test looks for 50 ms. |
 | `{"silent": true}` | The library has sent nothing more. The test looks for 50 ms. |
+| `{"engineStopsReading": true}` | From now on the engine takes nothing from its input. The stream to it has room for less than 1,000,000 bytes, or for none: what is more cannot be written and has to wait, as with a full pipe. |
+| `{"engineReadsOn": true}` | It takes its input again, from where it stopped. |
 | `{"engineEnds": true}` | The engine closes its output. |
 | `{"inputClosed": true}` | The library has closed the engine's input, or does within five seconds. |
 
-`{"$repeat": ["a", 1000]}` in place of a text is that text repeated so often. 
+`{"$repeat": ["a", 1000]}` in place of a text is that text repeated so often.
 
-`tools/check_client_tests.py` plays all of them against a small client, and against the same client with one fault at a time: each is found.
+In the repository of the protocol, `tools/check_client_tests.py` plays all of them against a small client, and against the same client with one fault at a time: each is found.
 
 ### 3.2 Vectors
 
@@ -104,10 +106,11 @@ Each library has a small engine of its own for its tests, in its own language, s
 | P13 | has ended, unnoticed so far | the next call fails, and the program goes on |
 | P14 | ignores `quit`, but ends with code 0 when its input is closed | `close()` gives 0: the engine was not killed |
 | P15 | behaves well | the session object goes away without `close()`; the process ends (where the language allows) |
+| P16 | answers `initialize`, reads nothing for 300 ms, and then reads to the end of its input and answers nothing; it ends with code 0 if that was 200 `search` with `seed` from 1 to 200 in this order, then `quit`, and nothing else, and with code 1 if not | the program sends these 200 searches at once, each with a `game` of 10 KiB, gives none of them up, and calls `close()` right behind the last; `close()` gives 0 |
 
 ### 3.4 The library itself
 
 - The generated types are what the generator makes of the vendored schema today. A test makes them again and compares.
-- The files taken from the protocol (`spec/`) are unchanged: a test compares them with `spec/SHA256SUMS`.
+- `spec/`, the copy of the protocol, is whole and unchanged: a test compares every file with `spec/SHA256SUMS`, and finds none that is not named there. `spec/SOURCE` says which version it is.
 - Format, linter and type checker are clean, with their strict settings.
 - The example in the README is run as a test.
